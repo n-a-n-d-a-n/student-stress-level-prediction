@@ -1,124 +1,54 @@
-# ==========================================
-# STUDENT STRESS LEVEL - MODEL TRAINING + EDA
-# ==========================================
-
-# ------------------------------------------
-# STEP 0: Import Required Libraries
-# ------------------------------------------
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
+"""Rebuild the classifier and evaluate it on held-out questionnaire responses."""
+import argparse
 import pickle
+from pathlib import Path
 
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
+import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, classification_report
+from sklearn.metrics import accuracy_score, classification_report, f1_score
+from sklearn.model_selection import GroupShuffleSplit
+from sklearn.preprocessing import StandardScaler
 
-# ------------------------------------------
-# STEP 1: Load Dataset
-# ------------------------------------------
-data_path = "../dataset/Student Stress Factors.csv"
-df = pd.read_csv(data_path)
+ROOT = Path(__file__).resolve().parents[1]
 
-print("Dataset loaded successfully")
-print(df.head())
 
-# ------------------------------------------
-# STEP 2: Basic Data Understanding (EDA)
-# ------------------------------------------
-print("\nDataset Info:")
-print(df.info())
+def train(output_dir, plots=False):
+    data = pd.read_csv(ROOT / "dataset" / "Student Stress Factors.csv")
+    features = data.drop(columns="stress_level")
+    target = data["stress_level"]
+    groups = features.groupby(list(features.columns)).ngroup()
+    split = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+    train_idx, test_idx = next(split.split(features, target, groups))
+    scaler = StandardScaler().fit(features.iloc[train_idx])
+    model = LogisticRegression(max_iter=1000)
+    model.fit(scaler.transform(features.iloc[train_idx]), target.iloc[train_idx])
+    predictions = model.predict(scaler.transform(features.iloc[test_idx]))
+    y_test = target.iloc[test_idx]
+    print(f"Training: {len(train_idx)} rows, {groups.iloc[train_idx].nunique()} response patterns")
+    print(f"Test: {len(test_idx)} rows, {groups.iloc[test_idx].nunique()} response patterns")
+    print(f"Accuracy: {accuracy_score(y_test, predictions):.4f}")
+    print(f"Macro F1: {f1_score(y_test, predictions, labels=model.classes_, average='macro', zero_division=0):.4f}")
+    print(classification_report(y_test, predictions, labels=model.classes_, zero_division=0))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name, obj in [("stress_model.pkl", model), ("scaler.pkl", scaler)]:
+        with (output_dir / name).open("wb") as stream:
+            pickle.dump(obj, stream)
+    if plots:
+        import matplotlib.pyplot as plt
+        import seaborn as sns
 
-print("\nStatistical Summary:")
-print(df.describe())
+        sns.countplot(x="stress_level", data=data)
+        data.hist(figsize=(10, 8))
+        plt.figure()
+        sns.heatmap(data.corr(), annot=True, cmap="coolwarm")
+        plt.figure()
+        sns.boxplot(x="stress_level", y="study_load", data=data)
+        plt.show()
 
-# ------------------------------------------
-# STEP 3: Check Missing Values
-# ------------------------------------------
-print("\nMissing Values:")
-print(df.isnull().sum())
 
-# ------------------------------------------
-# STEP 4: Target Variable Distribution (EDA)
-# ------------------------------------------
-plt.figure(figsize=(6, 4))
-sns.countplot(x="stress_level", data=df)
-plt.title("Stress Level Distribution")
-plt.xlabel("Stress Level (1–5)")
-plt.ylabel("Number of Students")
-plt.show()
-
-# ------------------------------------------
-# STEP 5: Feature Distributions (EDA)
-# ------------------------------------------
-df.hist(figsize=(10, 8))
-plt.suptitle("Feature Distributions", fontsize=14)
-plt.show()
-
-# ------------------------------------------
-# STEP 6: Correlation Heatmap (EDA)
-# ------------------------------------------
-plt.figure(figsize=(8, 6))
-sns.heatmap(df.corr(), annot=True, cmap="coolwarm")
-plt.title("Correlation Heatmap")
-plt.show()
-
-# ------------------------------------------
-# STEP 7: Feature vs Target Analysis (EDA)
-# ------------------------------------------
-plt.figure(figsize=(8, 5))
-sns.boxplot(x="stress_level", y="study_load", data=df)
-plt.title("Study Load vs Stress Level")
-plt.show()
-
-# ------------------------------------------
-# STEP 8: Split Features & Target
-# ------------------------------------------
-X = df.drop("stress_level", axis=1)
-y = df["stress_level"]
-
-print("\nFeature Matrix Shape:", X.shape)
-print("Target Vector Shape:", y.shape)
-
-# ------------------------------------------
-# STEP 9: Feature Scaling
-# ------------------------------------------
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
-
-# ------------------------------------------
-# STEP 10: Train-Test Split
-# ------------------------------------------
-X_train, X_test, y_train, y_test = train_test_split(
-    X_scaled, y, test_size=0.2, random_state=42
-)
-
-print("\nTraining Samples:", X_train.shape[0])
-print("Testing Samples:", X_test.shape[0])
-
-# ------------------------------------------
-# STEP 11: Train Logistic Regression Model
-# ------------------------------------------
-model = LogisticRegression(max_iter=1000)
-model.fit(X_train, y_train)
-
-print("\nModel training completed successfully")
-
-# ------------------------------------------
-# STEP 12: Model Evaluation
-# ------------------------------------------
-y_pred = model.predict(X_test)
-
-print("\nAccuracy:", accuracy_score(y_test, y_pred))
-print("\nClassification Report:\n")
-print(classification_report(y_test, y_pred))
-
-# ------------------------------------------
-# STEP 13: Save Model & Scaler
-# ------------------------------------------
-pickle.dump(model, open("../model/stress_model.pkl", "wb"))
-pickle.dump(scaler, open("../model/scaler.pkl", "wb"))
-
-print("\nModel and scaler saved successfully!")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "model")
+    parser.add_argument("--plots", action="store_true", help="Show exploratory charts (requires seaborn and matplotlib)")
+    args = parser.parse_args()
+    train(args.output_dir, args.plots)

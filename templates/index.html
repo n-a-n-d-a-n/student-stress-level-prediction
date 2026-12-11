@@ -331,6 +331,7 @@
         <button type="submit">Predict Stress Level</button>
     </form>
 
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     {% if prediction %}
     <div class="result">
         <strong>Stress Level: {{ stress_label }}</strong>
@@ -338,6 +339,7 @@
             <div class="meter-fill" data-level="{{ prediction }}"></div>
         </div>
         <p>{{ prediction }}/5</p>
+        <p>Classroom model estimate. This result has limited accuracy and is unsuitable for health decisions.</p>
     </div>
     {% endif %}
 </div>
