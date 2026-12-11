@@ -10,20 +10,20 @@ A Machine Learning-based web application that predicts the stress level of stude
 
 ![App Screenshot](assets/screenshot.jpeg)
 
-> *Add a screenshot of your running app here. Save it as `assets/screenshot.png`.*
+
 
 ---
 
 ## 🚀 Project Overview
 
-Student stress is a critical issue affecting academic performance and mental well-being. This project uses **Machine Learning algorithms** to analyze student input data and predict stress levels - helping in early identification and management.
+This classroom project uses five questionnaire ratings to estimate the stress label recorded in the bundled dataset. It has limited predictive performance and has not been clinically validated.
 
 ---
 
 ## 🧠 Features
 
 - 📊 Predicts student stress level across 5 levels (Very Low → Very High)
-- 📁 Trained on a real-world student stress dataset
+- 📁 Trained on the included questionnaire dataset
 - ⚙️ StandardScaler preprocessing + ML classifier
 - 🌐 Web-based interface built with Flask
 - 📈 Simple input form for instant predictions
@@ -45,7 +45,6 @@ student-stress-level-prediction/
 ├── app.py             # Main Flask application
 ├── requirements.txt   # Python dependencies
 ├── .gitignore         # Files excluded from version control
-├── LICENSE            # MIT License
 └── README.md          # Project documentation
 ```
 
@@ -66,26 +65,25 @@ student-stress-level-prediction/
 
 ## 📊 Machine Learning Workflow
 
-1. **Data Collection** - Student stress dataset with physiological & academic features
-2. **Data Preprocessing** - Handling missing values, StandardScaler normalization
-3. **Feature Selection** - 5 key input features identified
-4. **Model Training** - Classifier trained and evaluated
-5. **Model Evaluation** - Accuracy, F1-score measured
-6. **Deployment** - Flask app deployed on Vercel
+The repository contains 520 labeled rows with 99 distinct combinations of the five
+input ratings. Identical input combinations stay in the same partition.
+The scaler learns its mean and variance from the training partition only.
 
----
+## Model performance
 
-## 📈 Model Performance
+With scikit-learn 1.8.0 and split seed 42, logistic regression trained on 415 rows
+(79 response patterns). On 105 held-out rows (20 patterns), it correctly classified
+25 labels, giving **23.81% accuracy** and **0.2210 macro F1**. These are results
+from one split of this dataset. They do not establish individual health risk.
 
-| Metric        | Score  |
-|---------------|--------|
-| Accuracy      | *Add your accuracy here* |
-| F1-Score      | *Add your F1-score here* |
-| Algorithm     | *e.g. Random Forest / SVM / KNN* |
+To reproduce the evaluation from the repository root:
 
-> See `training/` for the full training notebook and evaluation.
+```sh
+python training/train_model.py --output-dir rebuilt-model
+```
 
----
+Omit `--output-dir` to update the artifacts loaded by Flask. For exploratory plots,
+install matplotlib and seaborn and add `--plots`.
 
 ## 📌 Input Parameters
 
@@ -161,12 +159,6 @@ Live on Vercel: [machine-learning-ten-kappa.vercel.app](https://machine-learning
 ## 🤝 Contributing
 
 Contributions are welcome! Feel free to fork the repo and submit a pull request.
-
----
-
-## 📜 License
-
-This project is licensed under the [MIT License](LICENSE).
 
 ---
 

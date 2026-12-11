@@ -1,12 +1,16 @@
 from flask import Flask, render_template, request
 import pickle
-import numpy as np
+import pandas as pd
+from pathlib import Path
 import os
 
 app = Flask(__name__)
 
-model = pickle.load(open("model/stress_model.pkl", "rb"))
-scaler = pickle.load(open("model/scaler.pkl", "rb"))
+MODEL_DIR = Path(__file__).resolve().parent / "model"
+with (MODEL_DIR / "stress_model.pkl").open("rb") as stream:
+    model = pickle.load(stream)
+with (MODEL_DIR / "scaler.pkl").open("rb") as stream:
+    scaler = pickle.load(stream)
 
 STRESS_MAP = {
     1: "Very Low",
@@ -27,20 +31,10 @@ def home():
 @app.route("/predict", methods=["POST"])
 def predict():
     try:
-        inputs = [
-            int(request.form["sleep_quality"]),
-            int(request.form["headache_frequency"]),
-            int(request.form["academic_performance"]),
-            int(request.form["study_load"]),
-            int(request.form["extracurricular_activity"])
-        ]
-
-        # Validate input range
-        for val in inputs:
-            if val not in VALID_RANGE:
-                raise ValueError(f"Input value {val} is out of range (1–5).")
-
-        scaled = scaler.transform([inputs])
+        inputs = {name: int(request.form[name]) for name in scaler.feature_names_in_}
+        if any(value not in VALID_RANGE for value in inputs.values()):
+            raise ValueError("Each rating must be between 1 and 5.")
+        scaled = scaler.transform(pd.DataFrame([inputs]))
         prediction = model.predict(scaled)[0]
         stress_label = STRESS_MAP.get(prediction, "Unknown")
 
@@ -54,12 +48,12 @@ def predict():
         return render_template(
             "index.html",
             error=f"Invalid input: {str(e)}. Please enter values between 1 and 5."
-        )
-    except Exception as e:
+        ), 400
+    except Exception:
         return render_template(
             "index.html",
             error="Something went wrong. Please try again."
-        )
+        ), 500
 
 
 if __name__ == "__main__":
